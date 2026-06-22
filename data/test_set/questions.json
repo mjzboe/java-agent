@@ -1,0 +1,14 @@
+[
+    {
+      "text": "Java中ArrayList和LinkedList的主要区别是什么？",
+      "kind": "comparison"
+    },
+    {
+      "text": "Java中volatile关键字的作用是什么？",
+      "kind": "concept"
+    },
+    {
+      "text": "Java线程池的核心参数有哪些？",
+      "kind": "parameter"
+    }
+]

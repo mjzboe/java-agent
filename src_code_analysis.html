@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RAG 项目代码结构分析</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            line-height: 1.6;
+        }
+        .section {
+            margin-bottom: 40px;
+        }
+        h1, h2 {
+            color: #2c3e50;
+        }
+        .mermaid {
+            margin: 20px 0;
+            text-align: center;
+        }
+        .code-block {
+            background-color: #f4f4f4;
+            border-left: 4px solid #3498db;
+            padding: 10px;
+            font-family: 'Courier New', monospace;
+            overflow-x: auto;
+        }
+        .module-description {
+            background-color: #ecf0f1;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <h1>RAG 项目代码结构分析</h1>
+    
+    <div class="section">
+        <h2>项目概述</h2>
+        <div class="module-description">
+            <p>这是一个基于检索增强生成（RAG）的年报问答系统，支持多种大语言模型提供商（OpenAI、DashScope、IBM Watson、Google Gemini）。</p>
+            <p>系统通过PDF解析、文本分块、向量化存储、检索和重排等步骤，实现对公司年报的智能化问答。</p>
+        </div>
+    </div>
+    
+    <div class="section">
+        <h2>整体架构图</h2>
+        <div class="mermaid">
+            graph TB
+                subgraph "输入层"
+                    A[PDF Reports] --> B[PDF Parser]
+                    C[Questions] --> D[Questions Processor]
+                end
+                
+                subgraph "处理层"
+                    B --> E[Merge Reports]
+                    E --> F[Text Splitter]
+                    F --> G[Vector DB Ingestor]
+                    G --> H[Vector Retriever]
+                    I[Table Serializer] --> E
+                end
+                
+                subgraph "检索与重排层"
+                    H --> J[Hybrid Retriever]
+                    K[LLM Reranker] --> J
+                    J --> L[Retrieval Results]
+                end
+                
+                subgraph "推理层"
+                    D --> M[API Processor]
+                    M --> N[DashScope Processor]
+                    M --> O[OpenAI Processor]
+                    M --> P[IBM Processor]
+                    M --> Q[Gemini Processor]
+                    L --> D
+                end
+                
+                subgraph "输出层"
+                    D --> R[Answers]
+                end
+                
+                N --> S[Prompts]
+                O --> S
+                P --> S
+                Q --> S
+        </div>
+    </div>
+    
+    <div class="section">
+        <h2>核心模块关系图</h2>
+        <div class="mermaid">
+            graph LR
+                subgraph "API Providers"
+                    A1[DashScope] 
+                    A2[OpenAI]
+                    A3[IBM Watson]
+                    A4[Gemini]
+                end
+                
+                subgraph "API Processor"
+                    AP[APIProcessor<br/>- provider选择<br/>- 统一接口]
+                end
+                
+                subgraph "核心处理类"
+                    PP[Pipeline<br/>- 配置管理<br/>- 流程编排]
+                    QR[QuestionsProcessor<br/>- 问题处理<br/>- 检索与回答]
+                    TR[TextSplitter<br/>- 文本分块<br/>- 标记计数]
+                end
+                
+                subgraph "检索组件"
+                    VR[VectorRetriever<br/>- 向量检索<br/>- 父文档检索]
+                    HR[HybridRetriever<br/>- 向量+BM25<br/>- LLM重排]
+                    RR[LLMReranker<br/>- LLM相关性评分<br/>- 融合排序]
+                end
+                
+                subgraph "提示工程"
+                    PR[Prompts<br/>- 结构化输出<br/>- 思维链推理]
+                end
+                
+                A1 --> AP
+                A2 --> AP
+                A3 --> AP
+                A4 --> AP
+                AP --> QR
+                PP --> QR
+                PP --> TR
+                QR --> VR
+                VR --> HR
+                HR --> RR
+                AP --> PR
+        </div>
+    </div>
+    
+    <div class="section">
+        <h2>数据流向图</h2>
+        <div class="mermaid">
+            sequenceDiagram
+                participant U as User
+                participant P as Pipeline
+                participant PP as PDFParser
+                participant TS as TextSplitter
+                participant VI as VectorIngestor
+                participant VR as VectorRetriever
+                participant AP as APIProcessor
+                participant QP as QuestionsProcessor
+                
+                U->>P: 配置运行参数
+                P->>PP: 解析PDF报告
+                PP-->>TS: 输出结构化JSON
+                P->>TS: 分块处理
+                TS-->>VI: 分块数据
+                P->>VI: 创建向量库
+                VI-->>VR: 向量数据库
+                U->>QP: 输入问题
+                QP->>VR: 检索相关文档
+                VR-->>QP: 检索结果
+                QP->>AP: 调用LLM
+                AP-->>QP: 结构化答案
+                QP->>U: 返回最终答案
+        </div>
+    </div>
+    
+    <div class="section">
+        <h2>主要模块功能说明</h2>
+        
+        <div class="module-description">
+            <h3>1. pipeline.py - 主流程编排</h3>
+            <p>项目的核心编排模块，负责整个RAG流程的调度。包含Pipeline类，协调PDF解析、文本分块、向量化、检索和问答等各个步骤。</p>
+            <ul>
+                <li>PipelineConfig: 配置路径和数据目录</li>
+                <li>RunConfig: 运行参数配置（模型、并发数等）</li>
+                <li>提供多种预设配置（如max_nst_o3m_config等）</li>
+            </ul>
+        </div>
+        
+        <div class="module-description">
+            <h3>2. api_requests.py - API处理器</h3>
+            <p>统一的大语言模型API接口，支持多种提供商（DashScope、OpenAI、IBM、Gemini）。</p>
+            <ul>
+                <li>BaseDashscopeProcessor: DashScope API基础处理器</li>
+                <li>BaseOpenaiProcessor: OpenAI API基础处理器</li>
+                <li>BaseIBMAPIProcessor: IBM Watson API基础处理器</li>
+                <li>BaseGeminiProcessor: Google Gemini API基础处理器</li>
+                <li>APIProcessor: 统一API接口，根据provider参数路由到具体实现</li>
+            </ul>
+        </div>
+        
+        <div class="module-description">
+            <h3>3. questions_processing.py - 问题处理</h3>
+            <p>处理用户问题的核心模块，负责检索相关文档并生成答案。</p>
+            <ul>
+                <li>QuestionsProcessor: 主要处理类，协调检索和问答</li>
+                <li>_format_retrieval_results: 格式化检索结果为RAG上下文</li>
+                <li>支持单公司和多公司比较问题</li>
+                <li>支持多种问答类型（name, number, boolean, names, comparative）</li>
+            </ul>
+        </div>
+        
+        <div class="module-description">
+            <h3>4. retrieval.py - 检索系统</h3>
+            <p>实现多种检索策略，包括向量检索、BM25检索和混合检索。</p>
+            <ul>
+                <li>VectorRetriever: 基于FAISS的向量检索</li>
+                <li>BM25Retriever: 基于BM25的传统检索</li>
+                <li>HybridRetriever: 混合检索（向量+重排）</li>
+                <li>支持父文档检索模式</li>
+            </ul>
+        </div>
+        
+        <div class="module-description">
+            <h3>5. text_splitter.py - 文本分块</h3>
+            <p>将长文档切分为适合模型处理的小块。</p>
+            <ul>
+                <li>支持按页分块和按行分块</li>
+                <li>保留表格和结构信息</li>
+                <li>支持重叠分块以保持上下文连续性</li>
+                <li>集成标记计数功能</li>
+            </ul>
+        </div>
+        
+        <div class="module-description">
+            <h3>6. ingestion.py - 数据注入</h3>
+            <p>将分块后的文本注入到向量数据库中。</p>
+            <ul>
+                <li>VectorDBIngestor: 创建FAISS向量库</li>
+                <li>BM25Ingestor: 创建BM25索引</li>
+                <li>支持批量处理和错误重试</li>
+            </ul>
+        </div>
+        
+        <div class="module-description">
+            <h3>7. reranking.py - 重排系统</h3>
+            <p>对检索结果进行二次排序，提高相关性。</p>
+            <ul>
+                <li>JinaReranker: 基于Jina API的重排</li>
+                <li>LLMReranker: 基于大模型的重排</li>
+                <li>支持单文档和批量重排</li>
+                <li>融合向量相似度和LLM相关性分数</li>
+            </ul>
+        </div>
+        
+        <div class="module-description">
+            <h3>8. tables_serialization.py - 表格序列化</h3>
+            <p>将PDF中的表格转换为结构化文本，便于检索和理解。</p>
+            <ul>
+                <li>TableSerializer: 表格序列化主类</li>
+                <li>获取表格上下文信息</li>
+                <li>使用LLM将表格转换为结构化文本</li>
+                <li>支持同步和异步处理</li>
+            </ul>
+        </div>
+        
+        <div class="module-description">
+            <h3>9. prompts.py - 提示工程</h3>
+            <p>定义各种结构化输出的提示模板，实现思维链推理。</p>
+            <ul>
+                <li>AnswerWithRAGContext系列: 不同类型的问答提示</li>
+                <li>RephrasedQuestionsPrompt: 问题重写提示</li>
+                <li>ComparativeAnswerPrompt: 比较类问题提示</li>
+                <li>RerankingPrompt: 重排评分提示</li>
+            </ul>
+        </div>
+        
+        <div class="module-description">
+            <h3>10. api_request_parallel_processor.py - 并发API处理器</h3>
+            <p>高并发处理API请求，支持限流和重试机制。</p>
+            <ul>
+                <li>process_api_requests_from_file: 主处理函数</li>
+                <li>StatusTracker: 请求状态跟踪</li>
+                <li>APIRequest: 单个API请求处理</li>
+                <li>支持OpenAI和DashScope兼容模式</li>
+            </ul>
+        </div>
+    </div>
+    
+    <div class="section">
+        <h2>关键技术特性</h2>
+        <div class="mermaid">
+            graph TD
+                A[PDF Parsing] --> B[Docling Library]
+                C[Text Splitting] --> D[Recursive Character Splitter]
+                E[Vector Storage] --> F[FAISS Index]
+                G[Retrieval] --> H[Similarity Search]
+                I[Reranking] --> J[LLM-based Scoring]
+                K[Structured Output] --> L[Pydantic Models]
+                M[Multi-Provider API] --> N[Unified Interface]
+                
+                B --> O[Structure Extraction]
+                D --> P[Overlap Handling]
+                F --> Q[Cosine Distance]
+                H --> R[Top-K Selection]
+                J --> S[Fusion Scoring]
+                L --> T[Chain-of-Thought]
+                N --> U[DashScope/OpenAI/IBM/Gemini]
+        </div>
+    </div>
+    
+    <div class="section">
+        <h2>系统配置选项</h2>
+        <div class="code-block">
+/* 各种预设配置 */
+base_config - 基础配置
+parent_document_retrieval_config - 父文档检索配置
+max_config - 最大功能配置（含表格序列化、重排等）
+max_nst_o3m_config - 最佳性能配置（使用qwen-turbo）
+ibm_llama70b_config - IBM Llama 70B配置
+gemini_thinking_config - Gemini思维扩展配置
+        </div>
+    </div>
+
+    <script>
+        mermaid.initialize({
+            startOnLoad: true,
+            theme: 'default',
+            securityLevel: 'loose',
+            flowchart: {
+                useMaxWidth: true,
+                curve: 'basis'
+            },
+            sequence: {
+                diagramMarginX: 50,
+                diagramMarginY: 10,
+                boxTextMargin: 5,
+                noteMargin: 10,
+                messageMargin: 35,
+                mirrorActors: true
+            }
+        });
+    </script>
+</body>
+</html>
