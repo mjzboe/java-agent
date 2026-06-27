@@ -2,6 +2,7 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from backend.app.database import get_db
 from backend.app.models.user import User
@@ -46,8 +47,8 @@ async def list_sessions(
             "id": str(s.id),
             "category": s.category,
             "status": s.status,
-            "total_questions": s.total_questions,
-            "correct_count": s.correct_count,
+            "total_questions": s.total_questions or 0,
+            "correct_count": s.correct_count or 0,
             "score": round(s.score, 1),
             "started_at": s.started_at.isoformat() if s.started_at else None,
         }
@@ -108,8 +109,8 @@ async def complete_session(
         "id": str(session.id),
         "category": session.category,
         "status": session.status,
-        "total_questions": session.total_questions,
-        "correct_count": session.correct_count,
+        "total_questions": session.total_questions or 0,
+        "correct_count": session.correct_count or 0,
         "score": round(session.score, 1),
     }
 
@@ -120,10 +121,7 @@ async def get_session_result(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    result = await db.execute(
-        select(InterviewSession).where(InterviewSession.id == session_id)
-    )
-    session = result.scalar_one_or_none()
+    session = await interview_service.get_session_with_answers(session_id, db)
     if not session or session.user_id != current_user.id:
         raise HTTPException(status_code=404, detail="面试会话不存在")
 
@@ -131,8 +129,8 @@ async def get_session_result(
         "id": str(session.id),
         "category": session.category,
         "status": session.status,
-        "total_questions": session.total_questions,
-        "correct_count": session.correct_count,
+        "total_questions": session.total_questions or 0,
+        "correct_count": session.correct_count or 0,
         "score": round(session.score, 1),
         "started_at": session.started_at.isoformat() if session.started_at else None,
         "completed_at": session.completed_at.isoformat() if session.completed_at else None,

@@ -2,6 +2,7 @@ import uuid
 from datetime import datetime
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from backend.app.models.interview import InterviewSession, InterviewAnswer
 from backend.app.models.wrong_question import WrongQuestion
@@ -25,6 +26,9 @@ class InterviewService:
             user_id=user_id,
             category=category,
             status="in_progress",
+            total_questions=0,
+            correct_count=0,
+            score=0,
         )
         db.add(session)
         await db.commit()
@@ -35,7 +39,10 @@ class InterviewService:
         if session.status != "in_progress":
             return None
 
-        answered_count = len(session.answers)
+        result = await db.execute(
+            select(func.count()).select_from(InterviewAnswer).where(InterviewAnswer.session_id == session.id)
+        )
+        answered_count = result.scalar() or 0
         if answered_count >= QUESTIONS_PER_SESSION:
             return None
 
@@ -126,9 +133,9 @@ class InterviewService:
         )
         db.add(answer)
 
-        session.total_questions += 1
+        session.total_questions = (session.total_questions or 0) + 1
         if evaluation["is_correct"]:
-            session.correct_count += 1
+            session.correct_count = (session.correct_count or 0) + 1
         session.score = (session.correct_count / session.total_questions) * 100
 
         if not evaluation["is_correct"]:
@@ -219,11 +226,16 @@ class InterviewService:
             progress = LearningProgress(
                 user_id=session.user_id,
                 category=session.category,
+                total_answered=0,
+                total_correct=0,
+                wrong_count=0,
+                mastered_count=0,
+                accuracy_rate=0,
             )
             db.add(progress)
 
-        progress.total_answered += session.total_questions
-        progress.total_correct += session.correct_count
+        progress.total_answered = (progress.total_answered or 0) + (session.total_questions or 0)
+        progress.total_correct = (progress.total_correct or 0) + (session.correct_count or 0)
         progress.accuracy_rate = progress.total_correct / progress.total_answered if progress.total_answered > 0 else 0
 
         wrong_result = await db.execute(
@@ -246,6 +258,14 @@ class InterviewService:
 
         progress.updated_at = datetime.utcnow()
         await db.commit()
+
+    async def get_session_with_answers(self, session_id: uuid.UUID, db: AsyncSession) -> InterviewSession | None:
+        result = await db.execute(
+            select(InterviewSession)
+            .options(selectinload(InterviewSession.answers))
+            .where(InterviewSession.id == session_id)
+        )
+        return result.scalar_one_or_none()
 
 
 interview_service = InterviewService()
