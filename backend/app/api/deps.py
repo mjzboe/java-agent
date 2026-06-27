@@ -29,7 +29,8 @@ async def get_current_user(
     except JWTError:
         raise credentials_exception
 
-    result = await db.execute(select(User).where(User.id == uuid.UUID(user_id)))
+    from sqlalchemy import cast, String as SAString
+    result = await db.execute(select(User).where(cast(User.id, SAString) == user_id))
     user = result.scalar_one_or_none()
     if user is None:
         raise credentials_exception
