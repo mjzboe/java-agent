@@ -2,11 +2,11 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../stores/authStore';
 
 const navItems = [
-  { to: '/dashboard', label: '仪表盘' },
-  { to: '/interview', label: '面试模拟' },
-  { to: '/wrong-questions', label: '错题本' },
-  { to: '/review', label: '错题复习' },
-  { to: '/progress', label: '学习进度' },
+  { to: '/dashboard', label: '仪表盘', icon: '◉' },
+  { to: '/interview', label: '面试模拟', icon: '◈' },
+  { to: '/wrong-questions', label: '错题本', icon: '◎' },
+  { to: '/review', label: '错题复习', icon: '◆' },
+  { to: '/progress', label: '学习进度', icon: '◇' },
 ];
 
 export default function Layout() {
@@ -20,30 +20,47 @@ export default function Layout() {
 
   return (
     <div className="min-h-screen flex">
-      <aside className="w-56 bg-gray-900 text-white p-4 flex flex-col">
-        <h1 className="text-xl font-bold mb-8">RAG 面试助手</h1>
-        <nav className="flex-1 space-y-2">
+      <aside className="w-60 bg-surface flex flex-col border-r border-border shrink-0">
+        <div className="px-6 pt-8 pb-6">
+          <h1 className="font-serif text-xl text-ink tracking-tight">RAG 面试助手</h1>
+        </div>
+        <div className="h-px bg-border mx-4" />
+
+        <nav className="flex-1 px-3 pt-4 space-y-1">
           {navItems.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
               className={({ isActive }) =>
-                `block px-3 py-2 rounded ${isActive ? 'bg-blue-600' : 'hover:bg-gray-800'}`
+                `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all duration-150 ${
+                  isActive
+                    ? 'text-accent bg-accent-light font-medium'
+                    : 'text-ink-secondary hover:bg-surface-tertiary'
+                }`
               }
             >
+              <span className="text-xs opacity-60">{item.icon}</span>
               {item.label}
             </NavLink>
           ))}
         </nav>
-        <div className="mt-auto pt-4 border-t border-gray-700">
-          <p className="text-sm text-gray-400 mb-2">{username}</p>
-          <button onClick={handleLogout} className="text-sm text-gray-400 hover:text-white">
+
+        <div className="h-px bg-border mx-4" />
+        <div className="px-6 py-4">
+          <p className="text-sm text-ink-muted mb-2">{username}</p>
+          <button
+            onClick={handleLogout}
+            className="text-sm text-ink-muted hover:text-ink transition-colors duration-150"
+          >
             退出登录
           </button>
         </div>
       </aside>
-      <main className="flex-1 p-6 bg-gray-50 overflow-auto">
-        <Outlet />
+
+      <main className="flex-1 bg-surface-secondary overflow-auto">
+        <div className="p-8 animate-fade-in">
+          <Outlet />
+        </div>
       </main>
     </div>
   );

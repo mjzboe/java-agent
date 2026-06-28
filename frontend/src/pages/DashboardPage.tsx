@@ -9,91 +9,108 @@ export default function DashboardPage() {
     queryFn: getDashboard,
   });
 
-  if (isLoading) return <p className="text-gray-500">加载中...</p>;
+  if (isLoading) return <p className="text-ink-muted">加载中...</p>;
 
   const dashboard = dashboardData?.data;
-  if (!dashboard) return <p className="text-gray-500">暂无数据</p>;
+  if (!dashboard) return <p className="text-ink-muted">暂无数据</p>;
+
+  const accuracyPercent = Math.round(dashboard.overall_accuracy * 100);
+  const masteredCount = dashboard.categories?.filter((c: any) => c.accuracy_rate >= 80).length || 0;
 
   return (
-    <div>
-      <h2 className="text-2xl font-bold mb-6">学习仪表盘</h2>
+    <div className="max-w-4xl animate-fade-in-up">
+      <h2 className="font-serif text-3xl text-ink mb-1">学习概览</h2>
+      <p className="text-ink-secondary text-sm mb-8">你的面试准备进度</p>
 
-      <div className="grid grid-cols-3 gap-4 mb-6">
-        <div className="bg-white p-4 rounded-lg shadow text-center">
-          <p className="text-3xl font-bold text-blue-600">{Math.round(dashboard.overall_accuracy * 100)}%</p>
-          <p className="text-sm text-gray-500">总体准确率</p>
+      {/* Stats */}
+      <div className="grid grid-cols-3 gap-6 mb-8">
+        <div className="bg-surface p-6 rounded-xl shadow-[0_1px_3px_rgba(0,0,0,0.04)] hover:shadow-[0_4px_12px_rgba(0,0,0,0.08)] transition-shadow duration-200">
+          <div className="w-2.5 h-2.5 rounded-full bg-accent mb-4" />
+          <p className="font-mono text-4xl text-ink mb-1">{accuracyPercent}%</p>
+          <p className="text-sm text-ink-secondary">总体准确率</p>
         </div>
-        <div className="bg-white p-4 rounded-lg shadow text-center">
-          <p className="text-3xl font-bold text-orange-500">{dashboard.total_pending_reviews}</p>
-          <p className="text-sm text-gray-500">待复习错题</p>
+        <div className="bg-surface p-6 rounded-xl shadow-[0_1px_3px_rgba(0,0,0,0.04)] hover:shadow-[0_4px_12px_rgba(0,0,0,0.08)] transition-shadow duration-200">
+          <div className="w-2.5 h-2.5 rounded-full bg-warning mb-4" />
+          <p className="font-mono text-4xl text-ink mb-1">{dashboard.total_pending_reviews}</p>
+          <p className="text-sm text-ink-secondary">待复习错题</p>
         </div>
-        <div className="bg-white p-4 rounded-lg shadow text-center">
-          <p className="text-3xl font-bold text-green-500">
-            {dashboard.categories?.filter((c: any) => c.accuracy_rate >= 80).length || 0}
-          </p>
-          <p className="text-sm text-gray-500">已掌握领域</p>
+        <div className="bg-surface p-6 rounded-xl shadow-[0_1px_3px_rgba(0,0,0,0.04)] hover:shadow-[0_4px_12px_rgba(0,0,0,0.08)] transition-shadow duration-200">
+          <div className="w-2.5 h-2.5 rounded-full bg-success mb-4" />
+          <p className="font-mono text-4xl text-ink mb-1">{masteredCount}</p>
+          <p className="text-sm text-ink-secondary">已掌握领域</p>
         </div>
       </div>
 
-      <div className="flex gap-3 mb-6">
+      {/* Quick actions */}
+      <div className="flex gap-3 mb-8">
         <button
           onClick={() => navigate('/interview')}
-          className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
+          className="px-5 py-2.5 bg-accent text-white rounded-md text-sm font-medium hover:bg-accent-hover transition-colors duration-150 flex items-center gap-2"
         >
-          开始面试
+          开始面试 <span className="text-xs">→</span>
         </button>
         <button
           onClick={() => navigate('/review')}
-          className="px-4 py-2 bg-orange-500 text-white rounded-md hover:bg-orange-600"
+          className="px-5 py-2.5 bg-surface text-accent border border-accent/20 rounded-md text-sm font-medium hover:bg-accent-light transition-colors duration-150"
         >
           错题复习
         </button>
       </div>
 
-      <div className="bg-white rounded-lg shadow p-6 mb-6">
-        <h3 className="font-semibold mb-4">各领域掌握情况</h3>
-        <div className="space-y-3">
-          {dashboard.categories?.map((cat: any) => (
-            <div key={cat.category} className="flex items-center gap-3">
-              <span className="w-20 text-sm font-medium">{cat.category}</span>
-              <div className="flex-1 bg-gray-200 rounded-full h-3">
-                <div
-                  className={`h-3 rounded-full ${cat.accuracy_rate >= 80 ? 'bg-green-500' : cat.accuracy_rate >= 50 ? 'bg-yellow-500' : 'bg-red-500'}`}
-                  style={{ width: `${Math.max(cat.accuracy_rate * 100, 2)}%` }}
-                />
+      {/* Category progress */}
+      <div className="bg-surface rounded-xl shadow-[0_1px_3px_rgba(0,0,0,0.04)] p-6 mb-8">
+        <h3 className="text-sm font-medium text-ink mb-5">各领域掌握情况</h3>
+        <div className="space-y-4">
+          {dashboard.categories?.map((cat: any) => {
+            const percent = cat.total_answered > 0 ? Math.round(cat.accuracy_rate * 100) : 0;
+            const barColor = cat.accuracy_rate >= 80 ? 'bg-accent-soft' : cat.accuracy_rate >= 50 ? 'bg-warning' : cat.total_answered > 0 ? 'bg-error' : 'bg-border-light';
+            return (
+              <div key={cat.category} className="flex items-center gap-4">
+                <span className="w-24 text-sm font-medium text-ink shrink-0">{cat.category}</span>
+                <div className="flex-1 h-1 bg-surface-tertiary rounded-full">
+                  <div
+                    className={`h-1 rounded-full ${barColor} transition-all duration-500`}
+                    style={{ width: `${Math.max(percent, 2)}%` }}
+                  />
+                </div>
+                <span className="w-16 text-sm font-mono text-ink-secondary text-right shrink-0">
+                  {cat.total_answered > 0 ? `${percent}%` : '未开始'}
+                </span>
+                {cat.wrong_count > 0 && (
+                  <span className="text-xs text-warning font-medium shrink-0">{cat.wrong_count} 待复习</span>
+                )}
               </div>
-              <span className="w-24 text-sm text-gray-600">
-                {cat.total_answered > 0 ? `${Math.round(cat.accuracy_rate * 100)}%` : '未开始'}
-              </span>
-              {cat.wrong_count > 0 && (
-                <span className="text-xs text-orange-500">{cat.wrong_count} 待复习</span>
-              )}
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
-      <div className="bg-white rounded-lg shadow p-6">
-        <h3 className="font-semibold mb-4">最近面试</h3>
+      {/* Recent sessions */}
+      <div className="bg-surface rounded-xl shadow-[0_1px_3px_rgba(0,0,0,0.04)] p-6">
+        <h3 className="text-sm font-medium text-ink mb-5">最近面试</h3>
         {dashboard.recent_sessions?.length === 0 ? (
-          <p className="text-gray-500 text-center py-4">暂无面试记录</p>
+          <p className="text-ink-muted text-sm text-center py-6">暂无面试记录</p>
         ) : (
-          <div className="space-y-2">
+          <div>
             {dashboard.recent_sessions?.map((session: any) => (
               <div
                 key={session.id}
-                className="flex items-center justify-between p-3 bg-gray-50 rounded cursor-pointer hover:bg-gray-100"
+                className="flex items-center justify-between py-3 border-b border-border-light last:border-0 cursor-pointer hover:bg-surface-secondary -mx-2 px-2 rounded transition-colors duration-150"
                 onClick={() => navigate(`/interview/${session.id}/result`)}
               >
                 <div className="flex items-center gap-3">
-                  <span className="text-sm font-medium">{session.category}</span>
-                  <span className={`text-xs px-2 py-0.5 rounded ${session.status === 'completed' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'}`}>
+                  <span className="text-sm font-medium text-ink">{session.category}</span>
+                  <span className={`text-xs px-2 py-0.5 rounded ${
+                    session.status === 'completed'
+                      ? 'bg-success-light text-success'
+                      : 'bg-surface-tertiary text-ink-muted'
+                  }`}>
                     {session.status === 'completed' ? '已完成' : '进行中'}
                   </span>
                 </div>
-                <div className="flex items-center gap-3">
-                  <span className="text-sm text-gray-600">{session.score}分</span>
-                  <span className="text-xs text-gray-400">{session.started_at?.slice(0, 10)}</span>
+                <div className="flex items-center gap-4">
+                  <span className="text-sm font-mono text-ink-secondary">{session.score}分</span>
+                  <span className="text-xs text-ink-muted">{session.started_at?.slice(0, 10)}</span>
                 </div>
               </div>
             ))}
